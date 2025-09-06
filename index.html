@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student/Teacher Portal</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .hidden { display: none; }
+        .content-list, .feedback-list { margin-top: 20px; }
+        .content-item, .feedback-item { border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; }
+        .actions button { margin-right: 5px; }
+    </style>
+</head>
+<body>
+    <h2>Welcome to the Portal</h2>
+    <div id="role-selection">
+        <label>Are you a Teacher or Student?</label>
+        <button onclick="selectRole('student')">Student</button>
+        <button onclick="selectRole('teacher')">Teacher</button>
+    </div>
+
+    <div id="student-section" class="hidden">
+        <h3>Student Info</h3>
+        <p>Name: <b>Surendra Khatri</b></p>
+        <p>ID: <b>1234565788</b></p>
+        <h3>Upload Image/Video</h3>
+        <input type="file" id="student-upload" accept="image/*,video/*" multiple>
+        <button onclick="uploadContent()">Upload</button>
+        <div class="content-list" id="student-content-list"></div>
+        <h3>Feedback (Read Only)</h3>
+        <div class="feedback-list" id="student-feedback-list"></div>
+    </div>
+
+    <div id="teacher-section" class="hidden">
+        <h3>Student Uploads (Read Only)</h3>
+        <div class="content-list" id="teacher-content-list"></div>
+        <h3>Feedback (Read/Write/Edit/Delete)</h3>
+        <div class="feedback-list" id="teacher-feedback-list"></div>
+        <textarea id="teacher-feedback-input" placeholder="Enter feedback..."></textarea>
+        <button onclick="addFeedback()">Add Feedback</button>
+    </div>
+
+    <script>
+        // Persistent storage using localStorage
+        let contents = [];
+        let feedbacks = [];
+        let role = null;
+
+        function saveData() {
+            localStorage.setItem('contents', JSON.stringify(contents));
+            localStorage.setItem('feedbacks', JSON.stringify(feedbacks));
+        }
+
+        function loadData() {
+            const c = localStorage.getItem('contents');
+            const f = localStorage.getItem('feedbacks');
+            contents = c ? JSON.parse(c) : [];
+            feedbacks = f ? JSON.parse(f) : [];
+        }
+
+        function selectRole(selectedRole) {
+            role = selectedRole;
+            document.getElementById('role-selection').classList.add('hidden');
+            if (role === 'student') {
+                document.getElementById('student-section').classList.remove('hidden');
+                renderStudentContent();
+                renderStudentFeedback();
+            } else {
+                document.getElementById('teacher-section').classList.remove('hidden');
+                renderTeacherContent();
+                renderTeacherFeedback();
+            }
+        }
+
+        function uploadContent() {
+            const input = document.getElementById('student-upload');
+            const files = Array.from(input.files);
+            if (!files.length) return;
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    contents.push({
+                        id: Date.now() + Math.random(),
+                        name: file.name,
+                        type: file.type.startsWith('image') ? 'image' : 'video',
+                        url: e.target.result
+                    });
+                    saveData();
+                    renderStudentContent();
+                    renderTeacherContent();
+                };
+                reader.readAsDataURL(file);
+            });
+            input.value = '';
+        }
+
+        function renderStudentContent() {
+            const list = document.getElementById('student-content-list');
+            list.innerHTML = '';
+            contents.forEach(content => {
+                const div = document.createElement('div');
+                div.className = 'content-item';
+                div.innerHTML = `
+                    <b>${content.name}</b><br>
+                    ${content.type === 'image' ? `<img src="${content.url}" width="150">` : `<video src="${content.url}" width="150" controls></video>`}
+                    <div class="actions">
+                        <button onclick="editContent(${content.id})">Edit</button>
+                        <button onclick="deleteContent(${content.id})">Delete</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function renderTeacherContent() {
+            const list = document.getElementById('teacher-content-list');
+            list.innerHTML = '';
+            contents.forEach(content => {
+                const div = document.createElement('div');
+                div.className = 'content-item';
+                div.innerHTML = `
+                    <b>${content.name}</b><br>
+                    ${content.type === 'image' ? `<img src="${content.url}" width="150">` : `<video src="${content.url}" width="150" controls></video>`}
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function editContent(id) {
+            const content = contents.find(c => c.id === id);
+            const newName = prompt('Edit file name:', content.name);
+            if (newName) {
+                content.name = newName;
+                saveData();
+                renderStudentContent();
+                renderTeacherContent();
+            }
+        }
+
+        function deleteContent(id) {
+            contents = contents.filter(c => c.id !== id);
+            saveData();
+            renderStudentContent();
+            renderTeacherContent();
+        }
+
+        function addFeedback() {
+            const input = document.getElementById('teacher-feedback-input');
+            if (input.value.trim()) {
+                feedbacks.push({
+                    id: Date.now() + Math.random(),
+                    text: input.value.trim()
+                });
+                input.value = '';
+                saveData();
+                renderTeacherFeedback();
+                renderStudentFeedback();
+            }
+        }
+
+        function renderTeacherFeedback() {
+            const list = document.getElementById('teacher-feedback-list');
+            list.innerHTML = '';
+            feedbacks.forEach(fb => {
+                const div = document.createElement('div');
+                div.className = 'feedback-item';
+                div.innerHTML = `
+                    <span>${fb.text}</span>
+                    <div class="actions">
+                        <button onclick="editFeedback(${fb.id})">Edit</button>
+                        <button onclick="deleteFeedback(${fb.id})">Delete</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function renderStudentFeedback() {
+            const list = document.getElementById('student-feedback-list');
+            list.innerHTML = '';
+            feedbacks.forEach(fb => {
+                const div = document.createElement('div');
+                div.className = 'feedback-item';
+                div.innerHTML = `<span>${fb.text}</span>`;
+                list.appendChild(div);
+            });
+        }
+
+        function editFeedback(id) {
+            const fb = feedbacks.find(f => f.id === id);
+            const newText = prompt('Edit feedback:', fb.text);
+            if (newText) {
+                fb.text = newText;
+                saveData();
+                renderTeacherFeedback();
+                renderStudentFeedback();
+            }
+        }
+
+        function deleteFeedback(id) {
+            feedbacks = feedbacks.filter(f => f.id !== id);
+            saveData();
+            renderTeacherFeedback();
+            renderStudentFeedback();
+        }
+
+        // Load data and reset on refresh
+        window.onload = function() {
+            loadData();
+            document.getElementById('role-selection').classList.remove('hidden');
+            document.getElementById('student-section').classList.add('hidden');
+            document.getElementById('teacher-section').classList.add('hidden');
+        };
+    </script>
+</body>
+</html>
